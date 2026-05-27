@@ -1,6 +1,6 @@
 select
   id as customer_id,
-  email,
+  lower(trim(email)) as email,
   first_name,
   last_name,
   created_at as customer_created_at,

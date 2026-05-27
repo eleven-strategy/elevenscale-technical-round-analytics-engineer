@@ -2,10 +2,11 @@
 
 {{
   config(
-    target_schema='analytics',
-    unique_key='customer_id',
-    strategy='check',
-    check_cols='all'
+    target_schema='snapshots',
+    unique_key='order_id',
+    strategy='timestamp',
+    updated_at='updated_at',
+    invalidate_hard_deletes=false
   )
 }}
 
@@ -13,12 +14,11 @@ select
   order_id,
   customer_id,
   status,
-  order_created_at,
   total_amount,
   shipping_amount,
   discount_amount,
-  customer_email,
   updated_at
 from {{ ref('stg_orders') }}
+where status is not null
 
 {% endsnapshot %}

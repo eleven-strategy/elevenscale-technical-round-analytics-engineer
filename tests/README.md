@@ -1,3 +1,3 @@
-Current tests are intentionally minimal.
+Current tests focus on a small baseline of source and shape checks.
 
-This project mostly relies on ad hoc review rather than a complete automated data quality setup.
+Business-level validations still need to be expanded around revenue logic, status handling, and duplicate prevention.

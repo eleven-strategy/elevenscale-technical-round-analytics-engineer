@@ -1,6 +1,6 @@
 # Analytics Engineer Technical Review
 
-This repository models a small e-commerce domain built from a simulated external API.
+This repository models an e-commerce analytics workflow based on a simulated orders API.
 
 Source tables:
 - `orders`
@@ -9,6 +9,6 @@ Source tables:
 - `products`
 - `order_status_history`
 
-The ingestion script loads raw order data from the API, then dbt builds staging, intermediate, and mart models for BI reporting.
+The ingestion layer lands raw order payloads, then dbt builds staging, intermediate, and mart models used by reporting teams.
 
-The goal of the project is to provide a reviewable analytics codebase rather than a runnable production setup.
+The project is intentionally small enough to review quickly while still reflecting a realistic analytics codebase.

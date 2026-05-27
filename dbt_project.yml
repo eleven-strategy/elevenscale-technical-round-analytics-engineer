@@ -1,13 +1,13 @@
-name: analytics
-version: 1.0.0
+name: ecommerce_analytics
+version: 1.2.0
 config-version: 2
-profile: default
+profile: ecommerce
 
 model-paths: ["models"]
 snapshot-paths: ["snapshots"]
+analysis-paths: ["analyses"]
 seed-paths: ["seeds"]
 test-paths: ["tests"]
-macro-paths: ["macros"]
 
 target-path: "target"
 clean-targets:
@@ -15,30 +15,36 @@ clean-targets:
   - "dbt_packages"
 
 models:
-  analytics:
-    +materialized: table
+  ecommerce_analytics:
+    +materialized: view
     +schema: analytics
     staging:
+      +materialized: view
+      +schema: staging
       +tags: ["staging"]
     intermediate:
       +materialized: table
+      +schema: analytics
       +tags: ["intermediate"]
     marts:
-      +tags: ["gold"]
+      +materialized: table
+      +schema: analytics
+      +tags: ["mart"]
+      +persist_docs:
+        relation: true
 
 snapshots:
-  analytics:
-    +target_schema: analytics
+  ecommerce_analytics:
+    +target_schema: snapshots
+    +invalidate_hard_deletes: false
 
 seeds:
-  analytics:
-    +schema: analytics
+  ecommerce_analytics:
+    +schema: reference
 
 tests:
-  analytics:
-    +store_failures: false
+  +store_failures: true
 
 vars:
-  timezone: "UTC"
-  currency: "EUR"
-  orders_start_date: "2024-01-01"
+  default_currency: "EUR"
+  recent_orders_start_date: "2024-01-01"

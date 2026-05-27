@@ -1,8 +1,8 @@
 select
   id as order_id,
   customer_id,
-  customer_email,
-  status,
+  lower(trim(customer_email)) as customer_email,
+  lower(status) as status,
   created_at as order_created_at,
   updated_at,
   total_amount,
