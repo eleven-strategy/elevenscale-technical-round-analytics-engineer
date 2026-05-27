@@ -2,15 +2,14 @@ with orders as (
     select
       order_id,
       customer_id,
-      customer_email,
       order_created_at,
+      status as order_status,
       total_amount,
       shipping_amount,
       discount_amount
     from {{ ref('stg_orders') }}
-    where order_created_at >= '{{ var("recent_orders_start_date") }}'
 ),
-latest_status as (
+current_status as (
     select
       order_id,
       status,
@@ -18,43 +17,54 @@ latest_status as (
     from {{ ref('order_status_snapshot') }}
     where dbt_valid_to is null
 ),
-customer_sequence as (
+order_metrics as (
+    select order_id, item_count, distinct_products, gross_item_amount
+    from {{ ref('int_order_metrics') }}
+),
+assembled as (
     select
-      order_id,
-      customer_id,
-      dense_rank() over (
-        partition by customer_id
-        order by cast(order_created_at as date)
-      ) as customer_order_number
-    from orders
+      o.order_id,
+      o.customer_id,
+      cast(o.order_created_at as date) as order_date,
+      coalesce(cs.status, o.order_status) as current_status,
+      cs.status_changed_at,
+      om.item_count,
+      om.distinct_products,
+      om.gross_item_amount,
+      o.shipping_amount,
+      o.discount_amount,
+      o.total_amount as order_total_amount,
+      case when coalesce(cs.status, o.order_status) in ('paid', 'shipped', 'delivered') then o.total_amount else 0 end as recognized_revenue,
+      case when o.total_amount >= {{ var("high_value_order_threshold") }} then true else false end as is_high_value_order
+    from orders o
+    left join current_status cs
+      on o.order_id = cs.order_id
+    left join order_metrics om
+      on o.order_id = om.order_id
+),
+final as (
+    select
+      *,
+      row_number() over (partition by customer_id order by order_date) as customer_order_number,
+      sum(recognized_revenue) over (partition by customer_id order by order_date rows between unbounded preceding and current row) as cumulative_customer_revenue
+    from assembled
 )
 
 select
-  o.order_id,
-  coalesce(o.customer_id, c.customer_id) as customer_id,
-  cast(o.order_created_at as date) as order_date,
-  ls.status as current_status,
-  om.item_count,
-  om.distinct_products,
-  om.gross_item_amount,
-  o.discount_amount,
-  o.shipping_amount,
-  o.total_amount as order_total_amount,
-  case
-    when coalesce(om.item_count, 0) = 0 then null
-    else round(o.total_amount / om.item_count, 2)
-  end as average_item_value,
-  cs.customer_order_number,
-  case
-    when ls.status in ('cancelled', 'returned') then 0
-    else o.total_amount
-  end as recognized_revenue
-from orders o
-left join latest_status ls
-  on o.order_id = ls.order_id
-left join {{ ref('int_order_metrics') }} om
-  on o.order_id = om.order_id
-left join {{ ref('stg_customers') }} c
-  on o.customer_email = c.email
-left join customer_sequence cs
-  on o.order_id = cs.order_id
+  order_id,
+  customer_id,
+  order_date,
+  current_status,
+  status_changed_at,
+  item_count,
+  distinct_products,
+  gross_item_amount,
+  shipping_amount,
+  discount_amount,
+  order_total_amount,
+  recognized_revenue,
+  is_high_value_order,
+  customer_order_number,
+  cumulative_customer_revenue
+from final
+where current_status != 'draft'

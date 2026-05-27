@@ -1,7 +1,7 @@
-name: ecommerce_analytics
-version: 1.2.0
+name: ecommerce
+version: 1.4.0
 config-version: 2
-profile: ecommerce
+profile: ecommerce_prod
 
 model-paths: ["models"]
 snapshot-paths: ["snapshots"]
@@ -14,37 +14,40 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+query-comment: "{{ target.name }} | {{ node.name }}"
+
 models:
-  ecommerce_analytics:
-    +materialized: view
-    +schema: analytics
+  ecommerce:
+    +persist_docs:
+      relation: true
+      columns: true
+    +on_schema_change: sync_all_columns
     staging:
       +materialized: view
-      +schema: staging
-      +tags: ["staging"]
+      +schema: core
+      +tags: ["staging", "ecommerce"]
     intermediate:
       +materialized: table
-      +schema: analytics
-      +tags: ["intermediate"]
+      +schema: core
+      +tags: ["intermediate", "ecommerce"]
     marts:
       +materialized: table
       +schema: analytics
-      +tags: ["mart"]
-      +persist_docs:
-        relation: true
+      +tags: ["mart", "ecommerce"]
 
 snapshots:
-  ecommerce_analytics:
-    +target_schema: snapshots
+  ecommerce:
+    +target_schema: analytics_snapshots
     +invalidate_hard_deletes: false
 
 seeds:
-  ecommerce_analytics:
+  ecommerce:
     +schema: reference
 
 tests:
   +store_failures: true
 
 vars:
-  default_currency: "EUR"
-  recent_orders_start_date: "2024-01-01"
+  operational_timezone: "UTC"
+  reporting_timezone: "Europe/Paris"
+  high_value_order_threshold: 250

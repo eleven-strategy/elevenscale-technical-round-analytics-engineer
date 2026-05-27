@@ -1,71 +1,82 @@
 import json
 import logging
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-API_URL = os.getenv("ORDERS_API_URL", "https://api.demo-shop.local/v1/orders")
-API_TOKEN = os.getenv("ORDERS_API_TOKEN", "dev-token")
-OUTPUT_FILE = Path(os.getenv("ORDERS_OUTPUT_FILE", "data/raw/orders.jsonl"))
+API_URL = os.environ["ORDERS_API_URL"]
+API_TOKEN = os.environ["ORDERS_API_TOKEN"]
+OUTPUT_ROOT = Path(os.getenv("ORDERS_OUTPUT_ROOT", "data/raw/orders"))
 PAGE_SIZE = int(os.getenv("ORDERS_PAGE_SIZE", "200"))
+WINDOW_DAYS = int(os.getenv("ORDERS_WINDOW_DAYS", "1"))
 REQUEST_TIMEOUT = 30
-DEFAULT_STATUS = "new"
 
 
 def build_session():
+    retry = Retry(
+        total=3,
+        backoff_factor=1,
+        status_forcelist=[429, 500, 502, 503, 504],
+        allowed_methods=["GET"],
+    )
     session = requests.Session()
     session.headers.update({"Authorization": f"Bearer {API_TOKEN}"})
+    adapter = HTTPAdapter(max_retries=retry)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
     return session
 
 
-def fetch_page(session, page):
-    response = session.get(
-        API_URL,
-        params={"page": page, "page_size": PAGE_SIZE},
-        timeout=REQUEST_TIMEOUT,
-    )
-    response.raise_for_status()
-    return response.json()
+def fetch_orders(session, updated_after):
+    next_page = 1
+
+    while next_page:
+        response = session.get(
+            API_URL,
+            params={
+                "updated_after": updated_after,
+                "page": next_page,
+                "page_size": PAGE_SIZE,
+            },
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+        payload = response.json()
+
+        for order in payload.get("orders", []):
+            yield order
+
+        next_page = payload.get("next_page")
 
 
-def normalize_order(order):
-    customer = order.get("customer", {})
-    order["customer_email"] = customer.get("email", "").strip().lower()
-    order["status"] = order.get("status", DEFAULT_STATUS).lower()
-    return order
+def output_path():
+    load_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return OUTPUT_ROOT / f"load_date={load_date}" / "orders.jsonl"
 
 
-def write_orders(orders):
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with OUTPUT_FILE.open("a", encoding="utf-8") as file_handle:
+def write_orders(orders, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = destination.with_suffix(".tmp")
+
+    with temp_path.open("w", encoding="utf-8") as file_handle:
         for order in orders:
             file_handle.write(json.dumps(order) + "\n")
 
+    temp_path.replace(destination)
+
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    updated_after = (datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS)).isoformat()
     session = build_session()
-    page = 1
-    total = 0
-
-    while True:
-        payload = fetch_page(session, page)
-        orders = [normalize_order(order) for order in payload.get("orders", [])]
-
-        if not orders:
-            break
-
-        write_orders(orders)
-        total += len(orders)
-        logging.info("wrote page %s with %s orders", page, len(orders))
-
-        if payload.get("next_page") is None:
-            break
-
-        page = payload["next_page"]
-
-    logging.info("saved %s orders to %s", total, OUTPUT_FILE)
+    orders = list(fetch_orders(session, updated_after))
+    destination = output_path()
+    write_orders(orders, destination)
+    logging.info("saved %s orders to %s", len(orders), destination)
 
 
 if __name__ == "__main__":

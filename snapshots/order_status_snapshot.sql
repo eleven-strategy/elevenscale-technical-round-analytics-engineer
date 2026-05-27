@@ -14,11 +14,10 @@ select
   order_id,
   customer_id,
   status,
+  order_created_at,
   total_amount,
-  shipping_amount,
-  discount_amount,
   updated_at
 from {{ ref('stg_orders') }}
-where status is not null
+where order_created_at >= '2024-01-01'
 
 {% endsnapshot %}

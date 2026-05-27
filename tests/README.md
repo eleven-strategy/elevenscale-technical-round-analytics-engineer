@@ -1,3 +1,3 @@
-Current tests focus on a small baseline of source and shape checks.
+Current tests cover baseline source freshness and shape checks.
 
-Business-level validations still need to be expanded around revenue logic, status handling, and duplicate prevention.
+Business-level assertions still need to be expanded around revenue recognition, customer sequencing, and status lifecycle logic.

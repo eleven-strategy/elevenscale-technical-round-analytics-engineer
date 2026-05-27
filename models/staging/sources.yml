@@ -3,6 +3,13 @@ version: 2
 sources:
   - name: ecommerce_raw
     schema: raw_ecommerce
+    freshness:
+      warn_after:
+        count: 12
+        period: hour
+      error_after:
+        count: 24
+        period: hour
     tables:
       - name: orders
         loaded_at_field: updated_at
@@ -10,14 +17,19 @@ sources:
           - name: id
             tests:
               - not_null
+              - unique
+          - name: customer_id
+            tests:
+              - not_null
       - name: customers
         columns:
           - name: id
             tests:
               - not_null
+              - unique
       - name: order_items
         columns:
-          - name: order_id
+          - name: id
             tests:
               - not_null
       - name: products

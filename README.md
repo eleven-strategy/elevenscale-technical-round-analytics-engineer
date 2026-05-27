@@ -1,6 +1,6 @@
 # Analytics Engineer Technical Review
 
-This repository models an e-commerce analytics workflow based on a simulated orders API.
+This repository models an e-commerce analytics pipeline built from a simulated external orders API.
 
 Source tables:
 - `orders`
@@ -9,6 +9,6 @@ Source tables:
 - `products`
 - `order_status_history`
 
-The ingestion layer lands raw order payloads, then dbt builds staging, intermediate, and mart models used by reporting teams.
+The ingestion layer lands raw order payloads and dbt builds staging, intermediate, and mart models used by finance and operations reporting.
 
-The project is intentionally small enough to review quickly while still reflecting a realistic analytics codebase.
+The project is designed to be reviewed statically and should be understandable in a short live walkthrough.
