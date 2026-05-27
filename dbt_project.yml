@@ -1,0 +1,44 @@
+name: analytics
+version: 1.0.0
+config-version: 2
+profile: default
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  analytics:
+    +materialized: table
+    +schema: analytics
+    staging:
+      +tags: ["staging"]
+    intermediate:
+      +materialized: table
+      +tags: ["intermediate"]
+    marts:
+      +tags: ["gold"]
+
+snapshots:
+  analytics:
+    +target_schema: analytics
+
+seeds:
+  analytics:
+    +schema: analytics
+
+tests:
+  analytics:
+    +store_failures: false
+
+vars:
+  timezone: "UTC"
+  currency: "EUR"
+  orders_start_date: "2024-01-01"

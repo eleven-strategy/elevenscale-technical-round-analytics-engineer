@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: ecommerce_raw
+    schema: raw_ecommerce
+    tables:
+      - name: orders
+      - name: customers
+      - name: order_items
+      - name: products
+      - name: order_status_history
